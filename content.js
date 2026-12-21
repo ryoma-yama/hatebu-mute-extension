@@ -1,13 +1,27 @@
 // content.js - はてなブックマークでNGドメインを含む記事を非表示にする
 
 /**
+ * NGリストを取得する。storage.sync（Firefoxアカウントで端末間同期）に保存し、
+ * syncが空で旧storage.localに残っている場合は初回に移行する。
+ */
+async function getNgDomains() {
+  const synced = await browser.storage.sync.get('ngDomains');
+  if (Array.isArray(synced.ngDomains)) {
+    return synced.ngDomains;
+  }
+  const local = await browser.storage.local.get('ngDomains');
+  const ngDomains = Array.isArray(local.ngDomains) ? local.ngDomains : [];
+  await browser.storage.sync.set({ ngDomains });
+  await browser.storage.local.remove('ngDomains');
+  return ngDomains;
+}
+
+/**
  * NGリストを取得してフィルタリングを実行
  */
 async function filterArticles() {
   try {
-    // browser.storage.localからNGリストを取得
-    const result = await browser.storage.local.get('ngDomains');
-    const ngDomains = result.ngDomains || [];
+    const ngDomains = await getNgDomains();
     
     if (ngDomains.length === 0) {
       console.log('[Hatebu Mute] NGリストが空です');
@@ -53,6 +67,14 @@ filterArticles();
 browser.runtime.onMessage.addListener((message) => {
   if (message.action === 'refilter') {
     console.log('[Hatebu Mute] 再フィルタリング実行');
+    filterArticles();
+  }
+});
+
+// 他の端末でNGリストが変更されたら再フィルタリングする
+// （削除済みの記事は戻らないため、リストを減らした場合はページの再読み込みが必要）
+browser.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName === 'sync' && changes.ngDomains) {
     filterArticles();
   }
 });

@@ -12,7 +12,7 @@ Web版のはてなブックマークで特定のドメインを含む記事を�
 ## 機能
 
 - ✅ NGドメインリストの管理（追加・削除・クリア）
-- ✅ `browser.storage.local` による永続化
+- ✅ `browser.storage.sync` による永続化（Firefoxアカウントで端末間同期）
 - ✅ リアルタイム反映（保存時に開いているタブへ即座に適用）
 - ✅ `li.js-keyboard-selectable-item` 要素の自動フィルタリング
 
@@ -92,7 +92,7 @@ articles.forEach((article) => {
 
 ### コンテンツスクリプト (`content.js`)
 - `document_idle` で実行
-- `browser.storage.local` からNGリストを取得
+- `browser.storage.sync` からNGリストを取得
 - `li.js-keyboard-selectable-item` を抽出してフィルタリング
 - `browser.runtime.onMessage` でリアルタイム更新に対応
 

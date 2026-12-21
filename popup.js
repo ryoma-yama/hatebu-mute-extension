@@ -6,6 +6,22 @@ const clearBtn = document.getElementById('clearBtn');
 const statusDiv = document.getElementById('status');
 
 /**
+ * NGリストを取得する。storage.sync（Firefoxアカウントで端末間同期）に保存し、
+ * syncが空で旧storage.localに残っている場合は初回に移行する。
+ */
+async function getNgDomains() {
+  const synced = await browser.storage.sync.get('ngDomains');
+  if (Array.isArray(synced.ngDomains)) {
+    return synced.ngDomains;
+  }
+  const local = await browser.storage.local.get('ngDomains');
+  const ngDomains = Array.isArray(local.ngDomains) ? local.ngDomains : [];
+  await browser.storage.sync.set({ ngDomains });
+  await browser.storage.local.remove('ngDomains');
+  return ngDomains;
+}
+
+/**
  * ステータスメッセージを表示
  */
 function showStatus(message, isSuccess = true) {
@@ -23,8 +39,7 @@ function showStatus(message, isSuccess = true) {
  */
 async function loadNgDomains() {
   try {
-    const result = await browser.storage.local.get('ngDomains');
-    const ngDomains = result.ngDomains || [];
+    const ngDomains = await getNgDomains();
     ngDomainsTextarea.value = ngDomains.join('\n');
   } catch (error) {
     console.error('NGリストの読み込みエラー:', error);
@@ -44,8 +59,8 @@ async function saveNgDomains() {
       .map(domain => domain.trim())
       .filter(domain => domain.length > 0);
     
-    // browser.storage.localに保存
-    await browser.storage.local.set({ ngDomains });
+    // storage.syncに保存（Firefoxアカウントで端末間同期）
+    await browser.storage.sync.set({ ngDomains });
     
     console.log('NGリストを保存しました:', ngDomains);
     showStatus(`✓ 保存しました (${ngDomains.length}件のドメイン)`, true);
@@ -67,7 +82,7 @@ async function clearNgDomains() {
   }
   
   try {
-    await browser.storage.local.set({ ngDomains: [] });
+    await browser.storage.sync.set({ ngDomains: [] });
     ngDomainsTextarea.value = '';
     showStatus('✓ クリアしました', true);
     
