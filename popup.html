@@ -2,143 +2,98 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>はてブ・ミュート設定</title>
+  <title>はてぶみゅーと</title>
   <style>
     body {
-      width: 400px;
-      padding: 15px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      font-size: 14px;
+      width: 360px;
       margin: 0;
-    }
-    
-    h1 {
-      font-size: 18px;
-      margin: 0 0 10px 0;
-      color: #333;
-    }
-    
-    .description {
-      font-size: 12px;
-      color: #666;
-      margin-bottom: 15px;
-      line-height: 1.5;
-    }
-    
-    label {
-      display: block;
-      margin-bottom: 5px;
-      font-weight: bold;
-      color: #333;
-    }
-    
-    textarea {
-      width: 100%;
-      height: 200px;
-      padding: 8px;
-      border: 1px solid #ccc;
-      border-radius: 4px;
-      font-family: monospace;
+      padding: 12px;
+      font: message-box;
       font-size: 13px;
-      resize: vertical;
-      box-sizing: border-box;
+      color: CanvasText;
+      background: Canvas;
     }
-    
-    textarea:focus {
-      outline: none;
-      border-color: #4CAF50;
-      box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.2);
-    }
-    
-    .button-container {
-      margin-top: 10px;
-      display: flex;
-      gap: 10px;
-    }
-    
-    button {
-      flex: 1;
-      padding: 10px 20px;
-      background-color: #4CAF50;
-      color: white;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
+    h1 {
       font-size: 14px;
+      margin: 0 0 10px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .tabs button[aria-selected="true"] {
       font-weight: bold;
     }
-    
-    button:hover {
-      background-color: #45a049;
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
     }
-    
-    button:active {
-      background-color: #3d8b40;
+    ul {
+      list-style: none;
+      margin: 0 0 10px;
+      padding: 0;
+      max-height: 320px;
+      overflow-y: auto;
+      border: 1px solid GrayText;
     }
-    
-    #clearBtn {
-      background-color: #f44336;
+    li {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 6px;
     }
-    
-    #clearBtn:hover {
-      background-color: #da190b;
+    li:nth-child(even) {
+      background: color-mix(in srgb, CanvasText 6%, Canvas);
     }
-    
-    #clearBtn:active {
-      background-color: #c41400;
+    li span {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: monospace;
     }
-    
-    .status {
-      margin-top: 10px;
-      padding: 8px;
-      border-radius: 4px;
-      font-size: 12px;
-      text-align: center;
-      display: none;
+    li button {
+      padding: 0 6px;
     }
-    
-    .status.success {
-      background-color: #d4edda;
-      color: #155724;
-      border: 1px solid #c3e6cb;
+    .empty {
+      padding: 8px 6px;
+      color: GrayText;
     }
-    
-    .status.error {
-      background-color: #f8d7da;
-      color: #721c24;
-      border: 1px solid #f5c6cb;
-    }
-    
-    .example {
-      font-size: 11px;
-      color: #999;
-      margin-top: 5px;
+    #status {
+      min-height: 1em;
+      margin: 0;
+      color: GrayText;
     }
   </style>
 </head>
 <body>
-  <h1>🚫 はてブ・ミュート設定</h1>
-  
-  <div class="description">
-    非表示にしたいドメインを1行ごとに入力してください。<br>
-    保存すると、開いているはてなブックマークのタブに即座に反映されます。
+  <h1>はてぶみゅーと</h1>
+
+  <div class="row">
+    <label><input type="checkbox" id="enabled"> ブロックを有効にする</label>
   </div>
-  
-  <label for="ngDomains">NGドメインリスト:</label>
-  <textarea id="ngDomains" placeholder="例:&#10;example.com&#10;example.jp"></textarea>
-  
-  <div class="example">
-    例: example.com, example.jp など（http:// や https:// は不要）
+
+  <div class="row tabs" role="tablist">
+    <button id="tabDomains" role="tab" aria-selected="true">ドメイン (<span id="countDomains">0</span>)</button>
+    <button id="tabKeywords" role="tab" aria-selected="false">キーワード (<span id="countKeywords">0</span>)</button>
   </div>
-  
-  <div class="button-container">
-    <button id="saveBtn">💾 保存</button>
-    <button id="clearBtn">🗑️ クリア</button>
+
+  <div class="row">
+    <input type="text" id="filter" placeholder="絞り込み" spellcheck="false" autocomplete="off">
   </div>
-  
-  <div id="status" class="status"></div>
-  
+
+  <ul id="list"></ul>
+
+  <div class="row">
+    <input type="text" id="newItem" spellcheck="false" autocomplete="off">
+    <button id="addBtn">追加</button>
+  </div>
+
+  <p id="status"></p>
+
   <script src="popup.js"></script>
 </body>
 </html>

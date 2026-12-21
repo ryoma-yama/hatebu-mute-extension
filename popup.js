@@ -1,136 +1,142 @@
-// popup.js - ポップアップUIのロジック
+// popup.js - はてぶみゅーとの設定UI
+//
+// 設定はstorage.syncに保存し、Firefoxアカウントで端末間同期する。
+// ngDomains: ブロックするドメイン、ngKeywords: ブロックするキーワード、
+// enabled: ブロック自体のオン/オフ（未設定時は有効）。
 
-const ngDomainsTextarea = document.getElementById('ngDomains');
-const saveBtn = document.getElementById('saveBtn');
-const clearBtn = document.getElementById('clearBtn');
-const statusDiv = document.getElementById('status');
+const enabledCheckbox = document.getElementById('enabled');
+const tabDomains = document.getElementById('tabDomains');
+const tabKeywords = document.getElementById('tabKeywords');
+const countDomains = document.getElementById('countDomains');
+const countKeywords = document.getElementById('countKeywords');
+const filterInput = document.getElementById('filter');
+const listElement = document.getElementById('list');
+const newItemInput = document.getElementById('newItem');
+const addBtn = document.getElementById('addBtn');
+const statusElement = document.getElementById('status');
+
+const KEYS = { domains: 'ngDomains', keywords: 'ngKeywords' };
+const PLACEHOLDERS = { domains: 'example.com', keywords: 'キーワード' };
+
+let currentTab = 'domains';
+let items = { domains: [], keywords: [] };
+
+function showStatus(message) {
+  statusElement.textContent = message;
+}
 
 /**
- * NGリストを取得する。storage.sync（Firefoxアカウントで端末間同期）に保存し、
- * syncが空で旧storage.localに残っている場合は初回に移行する。
+ * 設定を読み込む。syncが未設定で旧storage.localにNGドメインが
+ * 残っている場合は初回に移行する。
  */
-async function getNgDomains() {
-  const synced = await browser.storage.sync.get('ngDomains');
-  if (Array.isArray(synced.ngDomains)) {
-    return synced.ngDomains;
+async function loadSettings() {
+  const synced = await browser.storage.sync.get(['ngDomains', 'ngKeywords', 'enabled']);
+  if (!Array.isArray(synced.ngDomains)) {
+    const local = await browser.storage.local.get('ngDomains');
+    synced.ngDomains = Array.isArray(local.ngDomains) ? local.ngDomains : [];
+    await browser.storage.sync.set({ ngDomains: synced.ngDomains });
+    await browser.storage.local.remove('ngDomains');
   }
-  const local = await browser.storage.local.get('ngDomains');
-  const ngDomains = Array.isArray(local.ngDomains) ? local.ngDomains : [];
-  await browser.storage.sync.set({ ngDomains });
-  await browser.storage.local.remove('ngDomains');
-  return ngDomains;
+  items.domains = synced.ngDomains;
+  items.keywords = Array.isArray(synced.ngKeywords) ? synced.ngKeywords : [];
+  enabledCheckbox.checked = synced.enabled !== false;
 }
 
-/**
- * ステータスメッセージを表示
- */
-function showStatus(message, isSuccess = true) {
-  statusDiv.textContent = message;
-  statusDiv.className = 'status ' + (isSuccess ? 'success' : 'error');
-  statusDiv.style.display = 'block';
-  
-  setTimeout(() => {
-    statusDiv.style.display = 'none';
-  }, 3000);
+async function saveItems(tab) {
+  await browser.storage.sync.set({ [KEYS[tab]]: items[tab] });
+  await notifyTabs();
 }
 
-/**
- * NGリストをストレージから読み込む
- */
-async function loadNgDomains() {
-  try {
-    const ngDomains = await getNgDomains();
-    ngDomainsTextarea.value = ngDomains.join('\n');
-  } catch (error) {
-    console.error('NGリストの読み込みエラー:', error);
-    showStatus('読み込みに失敗しました', false);
-  }
-}
-
-/**
- * NGリストをストレージに保存
- */
-async function saveNgDomains() {
-  try {
-    const text = ngDomainsTextarea.value;
-    // 改行で分割し、空行を除去、トリミング
-    const ngDomains = text
-      .split('\n')
-      .map(domain => domain.trim())
-      .filter(domain => domain.length > 0);
-    
-    // storage.syncに保存（Firefoxアカウントで端末間同期）
-    await browser.storage.sync.set({ ngDomains });
-    
-    console.log('NGリストを保存しました:', ngDomains);
-    showStatus(`✓ 保存しました (${ngDomains.length}件のドメイン)`, true);
-    
-    // 開いているはてなブックマークのタブに再フィルタリングを指示
-    await notifyTabs();
-  } catch (error) {
-    console.error('NGリストの保存エラー:', error);
-    showStatus('保存に失敗しました', false);
+/** 開いているはてなブックマークのタブに再フィルタリングを指示する */
+async function notifyTabs() {
+  const tabs = await browser.tabs.query({ url: 'https://b.hatena.ne.jp/*' });
+  for (const tab of tabs) {
+    try {
+      await browser.tabs.sendMessage(tab.id, { action: 'refilter' });
+    } catch {
+      // タブがまだ読み込まれていない場合などは無視する
+    }
   }
 }
 
-/**
- * NGリストをクリア
- */
-async function clearNgDomains() {
-  if (!confirm('NGリストをすべてクリアしてもよろしいですか？')) {
+function render() {
+  tabDomains.setAttribute('aria-selected', String(currentTab === 'domains'));
+  tabKeywords.setAttribute('aria-selected', String(currentTab === 'keywords'));
+  countDomains.textContent = items.domains.length;
+  countKeywords.textContent = items.keywords.length;
+  newItemInput.placeholder = PLACEHOLDERS[currentTab];
+
+  const filter = filterInput.value.trim().toLowerCase();
+  const visible = items[currentTab].filter(
+    (item) => !filter || item.toLowerCase().includes(filter),
+  );
+
+  listElement.replaceChildren();
+  if (visible.length === 0) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = items[currentTab].length === 0 ? '登録なし' : '該当なし';
+    listElement.append(li);
     return;
   }
-  
-  try {
-    await browser.storage.sync.set({ ngDomains: [] });
-    ngDomainsTextarea.value = '';
-    showStatus('✓ クリアしました', true);
-    
-    // 開いているタブに再フィルタリングを指示
-    await notifyTabs();
-  } catch (error) {
-    console.error('NGリストのクリアエラー:', error);
-    showStatus('クリアに失敗しました', false);
-  }
-}
-
-/**
- * 開いているはてなブックマークのタブにメッセージを送信
- */
-async function notifyTabs() {
-  try {
-    // すべてのタブを取得
-    const tabs = await browser.tabs.query({
-      url: 'https://b.hatena.ne.jp/*'
+  for (const item of visible) {
+    const li = document.createElement('li');
+    const span = document.createElement('span');
+    span.textContent = item;
+    span.title = item;
+    const removeBtn = document.createElement('button');
+    removeBtn.textContent = '削除';
+    removeBtn.addEventListener('click', async () => {
+      items[currentTab] = items[currentTab].filter((value) => value !== item);
+      await saveItems(currentTab);
+      render();
+      showStatus(`削除しました: ${item}`);
     });
-    
-    console.log(`${tabs.length}個のはてなブックマークタブに再フィルタリングを指示`);
-    
-    // 各タブにメッセージを送信
-    for (const tab of tabs) {
-      try {
-        await browser.tabs.sendMessage(tab.id, { action: 'refilter' });
-      } catch (error) {
-        // タブがまだ読み込まれていない場合などはエラーを無視
-        console.warn(`タブ ${tab.id} へのメッセージ送信失敗:`, error);
-      }
-    }
-  } catch (error) {
-    console.error('タブへの通知エラー:', error);
+    li.append(span, removeBtn);
+    listElement.append(li);
   }
 }
 
-// イベントリスナーの設定
-saveBtn.addEventListener('click', saveNgDomains);
-clearBtn.addEventListener('click', clearNgDomains);
+async function addItem() {
+  const value = newItemInput.value.trim();
+  if (!value) {
+    return;
+  }
+  if (items[currentTab].includes(value)) {
+    showStatus(`登録済みです: ${value}`);
+    return;
+  }
+  items[currentTab] = [...items[currentTab], value].sort();
+  await saveItems(currentTab);
+  newItemInput.value = '';
+  render();
+  showStatus(`追加しました: ${value}`);
+}
 
-// Ctrl+Enter または Cmd+Enter で保存
-ngDomainsTextarea.addEventListener('keydown', (event) => {
-  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-    event.preventDefault();
-    saveNgDomains();
+enabledCheckbox.addEventListener('change', async () => {
+  await browser.storage.sync.set({ enabled: enabledCheckbox.checked });
+  await notifyTabs();
+  showStatus(enabledCheckbox.checked ? '有効にしました' : '無効にしました（再読み込みで反映）');
+});
+tabDomains.addEventListener('click', () => {
+  currentTab = 'domains';
+  render();
+});
+tabKeywords.addEventListener('click', () => {
+  currentTab = 'keywords';
+  render();
+});
+filterInput.addEventListener('input', render);
+addBtn.addEventListener('click', addItem);
+newItemInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    addItem();
   }
 });
 
-// ポップアップ表示時にNGリストを読み込む
-loadNgDomains();
+loadSettings()
+  .then(render)
+  .catch((error) => {
+    console.error('設定の読み込みエラー:', error);
+    showStatus('読み込みに失敗しました');
+  });
