@@ -27,3 +27,15 @@
 ## 使い方
 
 ツールバーのアイコンから設定を開き、ドメイン（例: `example.com`）またはキーワードを追加する。
+
+## AMOへのアップデート手順
+
+配布ページ: https://addons.mozilla.org/ja/firefox/addon/hatebu-mute-extension/
+
+1. `manifest.json`の`version`を上げる（同じバージョンは再アップロードできない）。
+2. `build.ps1`を実行して`hatebu-mute-extension.zip`を作る。
+3. https://addons.mozilla.org/ja/developers/addons を開き、はてぶみゅーとの「新しいバージョンをアップロード」からzipをアップロードする。
+4. 検証が通ったら、リリースノートを書いて送信する。審査が終わると自動で公開され、インストール済みのFirefoxにも自動更新される。
+5. 名前や説明文の表示は、開発者ハブの「リストを編集」で直す（manifestの`name`/`description`とは別にAMO側にも登録されている）。
+
+ソースコードの提出を求められた場合は、このリポジトリのzipをそのまま提出する（ビルド不要のため）。
