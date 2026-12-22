@@ -100,16 +100,6 @@ browser.runtime.onMessage.addListener((message) => {
   if (message.action === 'refilter') {
     filterArticles();
   }
-  if (message.action === 'getDomains') {
-    const domains = new Set();
-    document
-      .querySelectorAll('li.js-keyboard-selectable-item')
-      .forEach((article) => {
-        const hostname = articleHostname(article);
-        if (hostname) domains.add(hostname);
-      });
-    return Promise.resolve([...domains].sort());
-  }
   return undefined;
 });
 

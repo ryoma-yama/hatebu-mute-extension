@@ -14,7 +14,6 @@ const listElement = document.getElementById('list');
 const newItemInput = document.getElementById('newItem');
 const addBtn = document.getElementById('addBtn');
 const statusElement = document.getElementById('status');
-const pageDomainsElement = document.getElementById('pageDomains');
 const exportBtn = document.getElementById('exportBtn');
 const importBtn = document.getElementById('importBtn');
 const importFile = document.getElementById('importFile');
@@ -150,54 +149,11 @@ newItemInput.addEventListener('keydown', (event) => {
 });
 
 loadSettings()
-  .then(() => {
-    render();
-    renderPageDomains();
-  })
+  .then(render)
   .catch((error) => {
     console.error('設定の読み込みエラー:', error);
     showStatus('読み込みに失敗しました');
   });
-
-/** 表示中のはてなブックマークページの記事ドメイン一覧を表示する */
-async function renderPageDomains() {
-  pageDomainsElement.replaceChildren();
-  let domains = [];
-  try {
-    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-    if (tab && tab.url && tab.url.startsWith('https://b.hatena.ne.jp/')) {
-      domains = await browser.tabs.sendMessage(tab.id, { action: 'getDomains' });
-    }
-  } catch {
-    domains = [];
-  }
-  if (!Array.isArray(domains) || domains.length === 0) {
-    const li = document.createElement('li');
-    li.className = 'empty';
-    li.textContent = 'はてなブックマークのページで開いてください';
-    pageDomainsElement.append(li);
-    return;
-  }
-  for (const domain of domains) {
-    const li = document.createElement('li');
-    const span = document.createElement('span');
-    span.textContent = domain;
-    span.title = domain;
-    const addDomainBtn = document.createElement('button');
-    const registered = items.domains.includes(domain);
-    addDomainBtn.textContent = registered ? '登録済み' : '追加';
-    addDomainBtn.disabled = registered;
-    addDomainBtn.addEventListener('click', async () => {
-      items.domains = [...items.domains, domain].sort();
-      await saveItems('domains');
-      render();
-      renderPageDomains();
-      showStatus(`追加しました: ${domain}`);
-    });
-    li.append(span, addDomainBtn);
-    pageDomainsElement.append(li);
-  }
-}
 
 exportBtn.addEventListener('click', () => {
   const data = JSON.stringify(
@@ -236,7 +192,6 @@ importFile.addEventListener('change', async () => {
     });
     await notifyTabs();
     render();
-    renderPageDomains();
     showStatus(
       `インポートしました（ドメイン${domains.length}件、キーワード${keywords.length}件）`,
     );
